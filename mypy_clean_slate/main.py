@@ -117,28 +117,17 @@ def extract_code_comment(*, line: str) -> tuple[str, str]:
     # generate_tokens wants a "callable returning a single line of input"
     reader = io.StringIO(line).readline
 
-    # TODO(geo7): Handle multiline statements properly.
-    # https://github.com/geo7/mypy_clean_slate/issues/114
     try:
-        comment_tokens = [t for t in tokenize.generate_tokens(reader) if t.type == tokenize.COMMENT]
+        for token in tokenize.generate_tokens(reader):
+            if token.type == tokenize.COMMENT:
+                # A comment ends the physical line. Reading further can raise
+                # TokenError if an open bracket is closed on a later line.
+                column = token.start[1]
+                return line[:column], line[column:]
     except tokenize.TokenError as er:
         warnings.warn(f"TokenError encountered: {er} for line {line}.", UserWarning, stacklevel=2)
-        return line, ""
 
-    # Line doesn't contain a comment
-    if len(comment_tokens) == 0:
-        return line, ""
-    # If there's an inline comment then only expect a single one.
-    if len(comment_tokens) > 1:
-        msg = f"Expected there to be a single comment token, have {len(comment_tokens)}"
-        raise ValueError(
-            msg,
-        )
-
-    comment_token = comment_tokens[0]
-    python_code = line[0 : comment_token.start[1]]
-    python_comment = line[comment_token.start[1] :]
-    return python_code, python_comment
+    return line, ""
 
 
 def read_mypy_error_report(
