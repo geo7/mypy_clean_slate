@@ -331,3 +331,29 @@ def test_hash_in_string_literal() -> None:
     code, comment = main.extract_code_comment(line=line)
     assert code == line
     assert comment == ""
+
+
+def test_comments_in_multiline_statements(tmp_path: pathlib.Path) -> None:
+    source = tmp_path / "example.py"
+    source.write_text(
+        "class Foo:\n"
+        "    bar: dict = {  # noqa: RUF012\n"
+        '        "int": int,\n'
+        "    }\n"
+        "items: list[int] = [\n"
+        '    "#",  # second comment\n'
+        "]\n",
+        encoding="utf8",
+    )
+
+    main.update_files(file_updates=[(str(source), 1, "type-arg"), (str(source), 5, "list-item")])
+
+    assert source.read_text(encoding="utf8") == (
+        "class Foo:\n"
+        "    bar: dict = {  # type: ignore[type-arg] # noqa: RUF012\n"
+        '        "int": int,\n'
+        "    }\n"
+        "items: list[int] = [\n"
+        '    "#",  # type: ignore[list-item] # second comment\n'
+        "]\n"
+    )
